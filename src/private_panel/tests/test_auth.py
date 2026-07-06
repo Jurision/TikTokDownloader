@@ -90,6 +90,74 @@ class PrivatePanelAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(user.via, "gateway")
         self.assertEqual(user.id, "user-123")
 
+    async def test_require_panel_user_accepts_allowed_gateway_user_id(self):
+        with patch.dict(os.environ, {"DOUK_ALLOWED_GATEWAY_USER_IDS": "owner-1, owner-2"}, clear=False):
+            user = await require_panel_user(
+                authorization="",
+                x_douk_token="",
+                x_gateway_user_id="owner-2",
+                x_gateway_user_email="other@example.com",
+                x_gateway_user_name="Owner",
+            )
+
+        self.assertEqual(user.id, "owner-2")
+
+    async def test_require_panel_user_accepts_allowed_gateway_email(self):
+        with patch.dict(
+            os.environ,
+            {"DOUK_ALLOWED_GATEWAY_USER_EMAILS": "owner@example.com"},
+            clear=False,
+        ):
+            user = await require_panel_user(
+                authorization="",
+                x_douk_token="",
+                x_gateway_user_id="user-123",
+                x_gateway_user_email="OWNER@example.com",
+                x_gateway_user_name="Owner",
+            )
+
+        self.assertEqual(user.email, "OWNER@example.com")
+
+    async def test_require_panel_user_rejects_gateway_user_outside_allowlist(self):
+        with patch.dict(os.environ, {"DOUK_ALLOWED_GATEWAY_USER_IDS": "owner-1"}, clear=False):
+            with self.assertRaises(HTTPException) as raised:
+                await require_panel_user(
+                    authorization="",
+                    x_douk_token="",
+                    x_gateway_user_id="intruder",
+                    x_gateway_user_email="intruder@example.com",
+                    x_gateway_user_name="Intruder",
+                )
+
+        self.assertEqual(raised.exception.status_code, 403)
+
+    async def test_require_panel_user_requires_trusted_proxy_header_when_configured(self):
+        with patch.dict(os.environ, {"DOUK_TRUSTED_PROXY_SECRET": "proxy-secret"}, clear=False):
+            with self.assertRaises(HTTPException) as raised:
+                await require_panel_user(
+                    authorization="",
+                    x_douk_token="",
+                    x_gateway_user_id="user-123",
+                    x_gateway_user_email="owner@example.com",
+                    x_gateway_user_name="Owner",
+                    x_douk_trusted_proxy="wrong",
+                )
+
+        self.assertEqual(raised.exception.status_code, 401)
+
+    async def test_require_panel_user_accepts_trusted_proxy_header_when_configured(self):
+        with patch.dict(os.environ, {"DOUK_TRUSTED_PROXY_SECRET": "proxy-secret"}, clear=False):
+            user = await require_panel_user(
+                authorization="",
+                x_douk_token="",
+                x_gateway_user_id="user-123",
+                x_gateway_user_email="owner@example.com",
+                x_gateway_user_name="Owner",
+                x_douk_trusted_proxy="proxy-secret",
+            )
+
+        self.assertEqual(user.id, "user-123")
+
     async def test_require_panel_user_accepts_private_token(self):
         with patch.dict(os.environ, {"DOUK_PRIVATE_TOKEN": "secret"}, clear=False):
             user = await require_panel_user(
