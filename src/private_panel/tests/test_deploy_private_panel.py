@@ -50,6 +50,8 @@ class PrivatePanelDeployArtifactsTests(unittest.TestCase):
         self.assertIn("request_header -X-Gateway-User-Email", readme)
         self.assertIn("request_header -X-Gateway-User-Name", readme)
         self.assertIn("request_header -X-Douk-Trusted-Proxy", readme)
+        self.assertIn("request_header -Authorization", readme)
+        self.assertIn("request_header -X-Douk-Token", readme)
         self.assertIn(
             "copy_headers X-Gateway-User-Id X-Gateway-User-Email X-Gateway-User-Name",
             readme,
