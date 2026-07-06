@@ -45,9 +45,11 @@ class PrivatePanelDeployArtifactsTests(unittest.TestCase):
         self.assertIn("/downloads", readme)
         self.assertIn("forward_auth", readme)
         self.assertIn("auth-service:8080", readme)
-        self.assertIn("request_header @downloads_gated -X-Gateway-User-Id", readme)
-        self.assertIn("request_header @downloads_gated -X-Gateway-User-Email", readme)
-        self.assertIn("request_header @downloads_gated -X-Gateway-User-Name", readme)
+        self.assertIn("route @downloads_gated {", readme)
+        self.assertIn("request_header -X-Gateway-User-Id", readme)
+        self.assertIn("request_header -X-Gateway-User-Email", readme)
+        self.assertIn("request_header -X-Gateway-User-Name", readme)
+        self.assertIn("request_header -X-Douk-Trusted-Proxy", readme)
         self.assertIn(
             "copy_headers X-Gateway-User-Id X-Gateway-User-Email X-Gateway-User-Name",
             readme,
@@ -55,13 +57,21 @@ class PrivatePanelDeployArtifactsTests(unittest.TestCase):
         self.assertIn("X-Douk-Trusted-Proxy", readme)
         self.assertIn("DOUK_ALLOWED_GATEWAY_USER_IDS", readme)
         self.assertIn("DOUK_ALLOWED_GATEWAY_USER_EMAILS", readme)
-        self.assertIn("redir /downloads/ 308", readme)
-        self.assertIn("reverse_proxy douk-private-panel:5555", readme)
+        self.assertIn("redir /downloads /downloads/ 308", readme)
+        self.assertIn("reverse_proxy /downloads/* douk-private-panel:5555", readme)
         self.assertIn("cp deploy/private-panel/env.example deploy/private-panel/.env", readme)
         self.assertIn("chmod 600 deploy/private-panel/.env", readme)
         self.assertIn("docker compose -f deploy/private-panel/docker-compose.yml config --quiet", readme)
         self.assertIn("docker compose -f deploy/private-panel/docker-compose.yml down", readme)
         self.assertIn("Do not publish a host port", readme)
+        self.assertLess(
+            readme.index("request_header -X-Gateway-User-Id"),
+            readme.index("forward_auth @downloads_gated auth-service:8080"),
+        )
+        self.assertLess(
+            readme.index("forward_auth @downloads_gated auth-service:8080"),
+            readme.index("reverse_proxy /downloads/* douk-private-panel:5555"),
+        )
 
     def test_local_env_file_is_ignored_by_git_and_docker_build_context(self):
         gitignore = Path(".gitignore").read_text(encoding="utf-8")
