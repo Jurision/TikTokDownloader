@@ -34,12 +34,17 @@ npm ci --prefix $skill --ignore-scripts
 
 ## 使用和验证
 
+新增查询入口为 scripts/discover.py。它由 Skill 直接调用，不改变原有 MCP 工具清单。公开搜索使用 DouyinDataReview 的 DirectExplorer，只调用 videos 查询。点赞通过同一项目的 liked_videos 读取。两者需要相应的桌面账号连接与视频读取权限。好友和群聊使用独立的 IM 会话，博主作品使用详情环境。可用参数、匹配范围及 --analyze 行为见 [SKILL.md](SKILL.md)。
+
+默认沿用上述环境。复用独立安装时，可在本机设置 DY_IM_STATE（授权目录）、DY_IM_MODULE（douyin-im 包目录）、DY_REVIEW_BRIDGE（禁用浏览器的 local.mjs）与 DY_REVIEW_ROOT。只使用可信的本机模块路径。scripts/sources.local.json 可覆盖这四个环境变量及 DY_ACCOUNT，该文件不提交。不要在其中保存密码或令牌。
+
 从 skills/douyin-read 目录按 [SKILL.md](SKILL.md) 运行。分享材料保存到 DY_HOME/doubao-analysis，评论样本保存到 DY_HOME/reports。分析走正常播放流，不归档原视频。需要持久保存且允许下载的作品仍走已有下载器，本集成不会调度它。
 
 从仓库根目录运行离线测试，无需真实账号。
 
 ~~~powershell
 & $env:DY_PYTHON -B -X utf8 -m unittest discover -s skills/douyin-read/tests -v
+node --test skills/douyin-read/tests/sources.test.mjs
 ~~~
 
 不要提交任何登录资料、真实消息、媒体、转写、报告、连接配置或个人路径。只读表示不向抖音发送互动，读取操作仍会产生本地状态。平台变化可能导致授权或接口不可用。楼中楼仅保证保留已校验的样本，不能保证完整展开。
