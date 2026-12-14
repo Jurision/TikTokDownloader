@@ -1,0 +1,13 @@
+{
+  "name": "douyin-read-local",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "douyin-im": "1.1.0",
+    "fflate": "0.8.3",
+    "mediabunny": "1.65.2",
+    "playwright-core": "1.62.1",
+    "toqr": "0.1.1",
+    "ws": "8.22.0"
+  }
+}
