@@ -1,6 +1,6 @@
 ---
 name: douyin-read
-description: 在后台只读分析用户发给豆包的抖音视频，支持分享筛选、作品详情、完整音轨离线转写、画面抽样、个人收藏、评论和部分楼中楼。用户说“分析一下我分享给豆包的视频”时使用。
+description: 后台查询抖音点赞、指定博主作品、指定好友或群聊收发的视频分享、按关键词搜索公开视频。在后台只读分析用户发给豆包的抖音视频，支持分享筛选、作品详情、完整音轨离线转写、画面抽样、个人收藏、评论和部分楼中楼。用户说“分析一下我分享给豆包的视频”时使用。
 ---
 
 # 抖音后台读取
@@ -36,3 +36,22 @@ $py = if ($env:DY_PYTHON) { $env:DY_PYTHON } else { 'python' }
 ## 收藏与 MCP
 
 使用配置好的本地只读 MCP，先用 status 核对账号与连接。favorites 仅取第一页，limit 1 至 10。doubao_shares 是可选的独立通道，仅取近期一页，日常分享分析优先运行 doubao.py。不同通道授权彼此独立，不据某一路失败推断其他登录状态。
+
+## 点赞、博主、好友、群聊和公开搜索
+
+后台入口为本技能 scripts/discover.py，使用下列 PowerShell 命令，按需只执行目标对应的一条。默认只列作品，匹配后加 --analyze 仅转写和抽帧首条，再按豆包视频的全文阅读、证据核查和总结规范完成分析。按来源核对 source，只有私信卡片核对 fromMe，收到的分享为 false。作品链接也可交给本技能的评论入口。
+
+~~~powershell
+$py = if ($env:DY_PYTHON) { $env:DY_PYTHON } else { 'python' }
+$discover = (Resolve-Path ./scripts/discover.py).Path
+& $py -B -X utf8 $discover likes
+& $py -B -X utf8 $discover creator $profileOrVideo
+& $py -B -X utf8 $discover friend $exactName --direction sent
+& $py -B -X utf8 $discover group $exactName --direction both
+& $py -B -X utf8 $discover search $keyword
+~~~
+
+- likes 读取本人点赞，与收藏分开。creator 接受抖音主页完整链接、该作者一条作品的链接或作品 ID。按作者标识复核，取样内按发布时间排序；只有昵称时先核对作品或询问链接，不能猜同名作者。
+- friend 按好友昵称或可用备注精确匹配，group 按群名精确匹配。仅取用户指定会话的作品分享卡片。用户未指明对象时请其指定，重名或未找到时停止。默认 sent 表示本人发出，received 表示对方或其他成员发来，both 表示双向；用户问群里有哪些视频时用 both。豆包继续使用 doubao.py。不要展示会话目录、普通消息、账号 ID 或登录信息。
+- --pages 默认 1 页，最多 5 页。--directory-pages 控制近期会话目录，默认 2 页，最多 5 页。好友资料和群目录也有限，未命中不能推断从未分享。每页最多请求 30 条会话消息，方向筛选后按作品去重，重复分享保留最新一条。--limit 默认 10，最多 100。--summary 仅返回数量。实际返回仅是样本。
+- search 通过 DouyinDataReview 的 DirectExplorer 查询抖音公开视频，使用平台排序，须检查结果相关性。--match 只在已取样的作者、标题和作品 ID 内过滤。绝不把空响应解释为全站无结果。任何通道失败均禁止回退到浏览器或自动重新登录。

@@ -1,4 +1,4 @@
 interface:
   display_name: "抖音后台读取"
-  short_description: "后台读取发给豆包的抖音视频，离线转写、抽帧并总结，支持收藏和评论"
+  short_description: "后台搜索抖音、查看点赞和博主作品，分析好友、群聊和豆包分享的视频及评论"
   default_prompt: "用 $douyin-read 分析我最近分享给豆包的视频，直接在后台转写和总结，不打开浏览器。"
