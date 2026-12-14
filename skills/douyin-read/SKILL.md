@@ -1,6 +1,6 @@
 ---
 name: douyin-read
-description: 后台查询抖音点赞、指定博主作品、指定好友或群聊收发的视频分享、按关键词搜索公开视频。在后台只读分析用户发给豆包的抖音视频，支持分享筛选、作品详情、完整音轨离线转写、画面抽样、个人收藏、评论和部分楼中楼。用户说“分析一下我分享给豆包的视频”时使用。
+description: 只读查询本人的关注名单、互关、未回关和粉丝总数。后台查询抖音点赞、指定博主作品、指定好友或群聊收发的视频分享、按关键词搜索公开视频。在后台只读分析用户发给豆包的抖音视频，支持分享筛选、作品详情、完整音轨离线转写、画面抽样、个人收藏、评论和部分楼中楼。用户说“分析一下我分享给豆包的视频”时使用。
 ---
 
 # 抖音后台读取
@@ -55,3 +55,21 @@ $discover = (Resolve-Path ./scripts/discover.py).Path
 - friend 按好友昵称或可用备注精确匹配，group 按群名精确匹配。仅取用户指定会话的作品分享卡片。用户未指明对象时请其指定，重名或未找到时停止。默认 sent 表示本人发出，received 表示对方或其他成员发来，both 表示双向；用户问群里有哪些视频时用 both。豆包继续使用 doubao.py。不要展示会话目录、普通消息、账号 ID 或登录信息。
 - --pages 默认 1 页，最多 5 页。--directory-pages 控制近期会话目录，默认 2 页，最多 5 页。好友资料和群目录也有限，未命中不能推断从未分享。每页最多请求 30 条会话消息，方向筛选后按作品去重，重复分享保留最新一条。--limit 默认 10，最多 100。--summary 仅返回数量。实际返回仅是样本。
 - search 通过 DouyinDataReview 的 DirectExplorer 查询抖音公开视频，使用平台排序，须检查结果相关性。--match 只在已取样的作者、标题和作品 ID 内过滤。绝不把空响应解释为全站无结果。任何通道失败均禁止回退到浏览器或自动重新登录。
+
+## 关注、互关和粉丝数
+
+使用本机已授权的抖音 IM 账号，只查询本人。先按用户目的选一条命令。默认输出统计，不保存名单。
+
+~~~powershell
+$py = if ($env:DY_PYTHON) { $env:DY_PYTHON } else { 'python' }
+$relations = (Resolve-Path ./scripts/relations.py).Path
+& $py -B -X utf8 $relations counts
+& $py -B -X utf8 $relations following --full
+& $py -B -X utf8 $relations mutual --full --check-roster
+& $py -B -X utf8 $relations following_only --full
+~~~
+
+- counts 返回当前关注数、好友数和粉丝数。followers.profile 只代表抖音主页计数。完整粉丝名单尚未验证。严禁把好友目录、互关名单或粉丝数当成全体粉丝。不得调用会把新增粉丝通知标为已读的接口。
+- following 查询全部关注，mutual 筛选双向关注，following_only 表示本人关注但对方未回关。默认仅首屏，--full 逐页读取到结束或安全上限，每页最多请求 20 条，最多 120 页。查询前后核对本人身份与总数。--check-roster 额外核对好友目录，最多 20 页，交叉查询最多 6 个差异账号。
+- 仅在用户要求名单时加 --list，返回昵称、可用备注和关系。按名字查用 --name 精确匹配昵称或备注，重名时不要擅自归一。匹配范围仅限本人关注列表，未命中不代表对方没有关注本人。不得将个人名单写入公开项目。
+- 只有 following.complete 为真才能说关注在本次读取时核对完整。mutual.confirmed 来自双向标志。mutual.complete 要求好友目录也完全一致。报告 roster.onlyRoster、onlyMutual 及 disagreementSample 的差异，不能将未分类的 unknown 计作单向。遇到计数变化、分页中断或验证要求须如实说明，不打开浏览器。
