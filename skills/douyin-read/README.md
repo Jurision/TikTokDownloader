@@ -13,6 +13,8 @@ Windows 下的可选只读集成。保留原下载器、收藏同步脚本和评
 | 媒体 | FFmpeg、ffprobe、[faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.2.1 与本地 Turbo 模型 |
 | 总结 | 由加载 SKILL.md 的助手完成，脚本只生成分析材料 |
 
+MCP 握手、心跳和工具列表无需启动采集器。首次通过名称和数量校验的读取请求才加载采集器，后续调用复用同一实例。缺少采集器依赖时仍可列出工具，是否连接成功请通过 status 确认。
+
 ## 独立部署
 
 使用本分支的完整独立副本，避免和日常下载器共用 Volume 或登录目录。建议 Python 3.12、Node 22、PowerShell 7。以下命令从仓库根目录执行。仅安装所需模块，使用会话级环境变量，示例不会读取现有账号。
@@ -46,6 +48,7 @@ scripts/relations.py 复用已授权的 douyin-im 会话，仅访问本人主页
 
 ~~~powershell
 & $env:DY_PYTHON -B -X utf8 -m unittest discover -s skills/douyin-read/tests -v
+node --test skills/douyin-read/tests/mcp.test.mjs
 node --test skills/douyin-read/tests/sources.test.mjs
 node --test skills/douyin-read/tests/relations.test.mjs
 ~~~

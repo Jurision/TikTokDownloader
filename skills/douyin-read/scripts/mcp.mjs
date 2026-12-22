@@ -1,10 +1,7 @@
-import { app, collector, mcp } from "./local.mjs";
 import { createInterface } from "node:readline";
-import { reviewModule, accountName } from "./runtime.mjs";
-const { matchDouyinEndpoint, normalizeDouyinResponse } =
-  await reviewModule("normalizer");
-const { DIRECT_FAVORITE_ENDPOINT } = await reviewModule("directHistory");
-const { DirectChatClient } = await reviewModule("directChat");
+
+const supported = new Set(["2025-11-25", "2025-06-18", "2025-03-26"]);
+let backend;
 const spec = {
   status: "DouyinDataReview local account and permissions. No browser.",
   favorites: "Read the first page of personal Douyin favorites, no sync.",
@@ -30,6 +27,9 @@ async function read(name, args) {
   const limit = args.limit ?? 5;
   if (!Number.isInteger(limit) || limit < 1 || limit > 10)
     throw Error("invalid_limit");
+  // The stdio loop is serial. Only validated tools need the desktop collector.
+  backend ??= await import("./local.mjs");
+  const { collector, mcp } = backend;
   if (name === "status") {
     const r = await mcp({
       jsonrpc: "2.0",
@@ -48,6 +48,7 @@ async function read(name, args) {
     };
   }
   if (!collector.accountUid) throw Error("desktop_not_connected");
+  const { reviewModule, accountName } = await import("./runtime.mjs");
   const status = await read("status", {});
   if (
     !status.connected ||
@@ -58,6 +59,9 @@ async function read(name, args) {
   const signal = AbortSignal.timeout(45000);
   if (name === "favorites") {
     collector.assertReadPermission("videos");
+    const { matchDouyinEndpoint, normalizeDouyinResponse } =
+      await reviewModule("normalizer");
+    const { DIRECT_FAVORITE_ENDPOINT } = await reviewModule("directHistory");
     const api = await collector.ensureDirectApi({ history: true, signal });
     let items = [];
     await api.collectRecordPages(
@@ -83,6 +87,7 @@ async function read(name, args) {
   }
   collector.assertReadPermission("chat");
   const api = await collector.ensureDirectApi({ security: true, signal });
+  const { DirectChatClient } = await reviewModule("directChat");
   const client = new DirectChatClient(api);
   const hits = () =>
     [...client.conversations.values()].filter(
@@ -144,11 +149,20 @@ for await (const line of createInterface({ input: process.stdin })) {
   } catch {
     continue;
   }
-  if (q.id == null) continue;
+  if (q?.id == null) continue;
   const reply = (result) => output({ jsonrpc: "2.0", id: q.id, result });
   try {
-    if (["initialize", "ping"].includes(q.method)) {
-      output(await mcp(q));
+    if (q.method === "initialize") {
+      const asked = q.params?.protocolVersion;
+      reply({
+        protocolVersion: supported.has(asked) ? asked : "2025-06-18",
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "douyin-read", version: "1" },
+      });
+      continue;
+    }
+    if (q.method === "ping") {
+      reply({});
       continue;
     }
     if (q.method === "tools/list") {
@@ -177,5 +191,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     });
   }
 }
-await app.close();
-process.exit(0);
+if (backend) {
+  await backend.app.close();
+  process.exit(0);
+}
